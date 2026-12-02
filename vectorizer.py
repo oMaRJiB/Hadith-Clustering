@@ -12,6 +12,8 @@ from tqdm.auto import tqdm
 from pathlib import Path
 import hashlib
 
+MODEL_NAME = "aubmindlab/bert-large-arabertv02"
+
 class vectorizer:
     def __init__(self,df:pd.DataFrame):
         self.device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
@@ -73,11 +75,8 @@ class vectorizer:
             repr(texts).encode("utf-8")
         ).hexdigest()[:16]
 
-        # Model identifier
-        model_name = self.model_name.replace("/", "_")
-
         # Filename (independent of normalization)
-        filename = f"{model_name}_pooling-{pooling}_maxlen-{max_length}_{dataset_hash}.npy"
+        filename = f"{self.model_name.replace("/", "_")}_pooling-{pooling}_maxlen-{max_length}_{dataset_hash}.npy"
 
         filepath = cache_dir / filename
 
@@ -89,7 +88,7 @@ class vectorizer:
         # Generate embeddings if not cached
         else:
             if(self.model==None):
-                self.model = AutoModel.from_pretrained(model_name).to(self.device)
+                self.model = AutoModel.from_pretrained(self.model_name).to(self.device)
                 self.model.eval()
             print(f"Generating embeddings: {filename}")
 
