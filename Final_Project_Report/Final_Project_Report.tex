@@ -1,0 +1,653 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+%Template version as of 6/27/2024
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{booktabs}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{Semantic Variation Clustering in Prophetic Hadiths}
+
+\author{\IEEEauthorblockN{Omar Jibreen}
+\IEEEauthorblockA{\textit{B.S. Computer Science} \\
+\textit{Georgia State University}\\
+Atlanta, Georgia, United States \\
+omar.jib@outlook.com}}
+
+\maketitle
+
+\begin{abstract}
+Prophetic Hadith literature contains numerous narrations
+that describe related teachings and events using different
+wording and chains of transmission. These variations
+present challenges for traditional keyword searches and
+exact string matching. This project investigates the
+application of unsupervised machine learning to identify
+relationships between Arabic Hadith narrations. A dataset
+of 34,088 Hadiths from the six canonical collections
+was prepared through exploratory data analysis, missing
+value handling, commentary separation, and Arabic text
+normalization. Two vectorization techniques, TF-IDF and
+AraBERT, were investigated alongside three clustering
+algorithms: K-Means, DBSCAN, and HDBSCAN. Hyperparameter
+optimization was done using Optuna, with an objective
+function combining silhouette score and dataset coverage.
+The optimization process identified character-level
+TF-IDF with AraBERT preprocessing and HDBSCAN as the
+best configuration within the study, achieving a combined
+score of approximately 0.196249. The results suggest that
+traditional lexical representations remain useful for
+clustering related Hadith narrations. However, limitations
+in corpus quality, Arabic text representation, and the
+absence of ground-truth semantic labels present challenges
+for evaluating the accuracy of the resulting clusters.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Hadith, Arabic natural language processing, semantic
+similarity, unsupervised learning, clustering, TF-IDF,
+AraBERT, HDBSCAN
+\end{IEEEkeywords}
+
+\section{Introduction}
+Prophetic Hadith literature preserves reports through chains
+of narrators (isnad) and narrated content (matn). Reports may
+describe related teachings or events using different words or
+through different narrators. Exact word matching therefore
+cannot reliably discover every related narration. This project
+explores unsupervised methods for grouping Arabic Hadith
+texts by similarity, with the longer-term aim of identifying
+semantic variation among narrations.
+The initial approach represents text numerically using
+TF-IDF and AraBERT, while using clustering methods K-Means, DBSCAN, 
+and HDBSCAN and examine which combination of vectorizer and 
+clusterer capture meaning beyond vocabulary overlap. Cluster assignments are exploratory computational groupings, not judgments of Hadith
+authenticity or equivalence.
+
+\section{Related Work/Literature Review}
+Faidi et al. examined Arabic Hadith text classification using
+TF-IDF, several stemming or linguistic processing tools, and
+classifiers including decision trees, Naive Bayes, and support
+vector machines (SVM). They reported that Khoja stemming
+performed best among the processing tools evaluated and
+that SVM produced the highest classification accuracy among
+the classifiers tested \cite{b1}. Their supervised classification task
+differs from the present unsupervised clustering objective, but
+supports comparing Arabic text preprocessing choices.
+Antoun et al. introduced AraBERT, an Arabic-specific pre-
+trained transformer, and reported competitive or state-of-the-
+art results on several evaluated Arabic NLP tasks \cite{b2}. Their
+results prompt a future comparison between TF-IDF’s 
+lexical representation and contextual embeddings.
+
+
+\section{Methodology}
+
+The experimental pipeline consists of three primary stages:
+text preprocessing, vectorization, and clustering. Two
+vectorization techniques and three clustering algorithms
+were investigated to determine which combinations were
+most suitable for grouping related Hadith narrations.
+
+\begin{figure}[htbp]
+\centering
+\begin{tabular}{c}
+\fbox{Hadith Corpus} \\
+$\downarrow$ \\
+\fbox{EDA and Text Preprocessing} \\
+$\downarrow$ \\
+\fbox{Vocalized / Stripped Matn} \\
+$\downarrow$ \\
+\fbox{TF-IDF / AraBERT} \\
+$\downarrow$ \\
+\fbox{K-Means / DBSCAN / HDBSCAN} \\
+$\downarrow$ \\
+\fbox{Silhouette and Coverage Evaluation} \\
+$\downarrow$ \\
+\fbox{Cluster Analysis}
+\end{tabular}
+\caption{Experimental clustering pipeline.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{TF-IDF}
+
+Term Frequency--Inverse Document Frequency (TF-IDF)
+is a statistical text representation technique that assigns
+weights to terms based on their frequency within a document
+relative to their frequency across the corpus. Terms that
+occur frequently across many documents receive lower
+weights, while terms that are more specific to individual
+documents receive higher weights.
+
+Scikit-learn's TfidfVectorizer \cite{b4} was used to
+generate sparse numerical representations of Arabic
+Hadith texts. Multiple configurations were investigated,
+including word-level and character-level n-grams,
+document frequency thresholds, vocabulary size,
+normalization, and sublinear term frequency scaling.
+
+Character-level n-grams were of particular interest due
+to the morphological complexity of Arabic, where words
+with related meanings may contain different prefixes,
+suffixes, and inflections.
+
+\subsection{AraBERT}
+AraBERT is a pretrained transformer-based language model
+developed specifically for Arabic natural language
+processing \cite{b2}. Unlike TF-IDF, which primarily
+represents lexical information, AraBERT generates
+contextualized token representations.
+
+The AraBERT v2 large pretrained model \cite{b9} was
+used as an alternative feature extraction approach.
+Additionally, AraBERT's text preprocessing functionality
+was investigated in conjunction with TF-IDF.
+
+The distinction between AraBERT preprocessing and
+AraBERT vectorization is important, as the former
+transforms the input text while the latter generates
+contextual numerical representations.
+
+\subsection{K-Means}
+
+K-Means is a centroid-based clustering algorithm that
+partitions a dataset into a predetermined number of
+clusters, $k$, by minimizing the within-cluster sum
+of squared distances:
+
+\begin{equation}
+J = \sum_{j=1}^{k}\sum_{x_i \in C_j}
+\|x_i-\mu_j\|^2
+\end{equation}
+
+where $C_j$ represents the $j$th cluster and $\mu_j$
+represents its centroid.
+
+Scikit-learn's KMeans implementation \cite{b5} was
+used as the baseline clustering algorithm due to its
+simplicity and widespread use. However, determining an
+appropriate value of $k$ without ground-truth labels
+presents a challenge. K-Means assigns every
+observation to a cluster, even when an observation has
+no sufficiently similar counterpart in the dataset.
+
+\subsection{DBSCAN}
+
+Density-Based Spatial Clustering of Applications with
+Noise (DBSCAN) is a density-based clustering algorithm
+that identifies groups of observations located within
+sufficiently dense regions of the feature space.
+
+Unlike K-Means, DBSCAN does not require the number
+of clusters to be specified in advance. Its primary
+hyperparameters are the neighborhood radius
+($\epsilon$) and the minimum number of samples required
+to form a core point.
+
+Scikit-learn's DBSCAN implementation \cite{b6} was
+investigated because Hadith narrations without sufficiently
+similar counterparts could be classified as noise rather
+than forcibly assigned to unrelated clusters.
+
+\subsection{HDBSCAN}
+
+Hierarchical Density-Based Spatial Clustering of
+Applications with Noise (HDBSCAN) extends density-based
+clustering by constructing a hierarchy of clusters across
+different density levels.
+
+This allows clusters of varying densities to be identified
+without relying on a single neighborhood radius.
+Scikit-learn's HDBSCAN implementation \cite{b7} was
+investigated as an alternative to DBSCAN.
+
+Its ability to identify clusters of varying sizes and
+densities is particularly relevant to Hadith literature,
+where certain narrations may have numerous variations
+across collections while others may have only one or
+two related narrations.
+
+\section{Dataset}
+
+\begin{table}[t]
+\caption{Records by Collection}
+\label{tab:collections}
+\centering\footnotesize
+\begin{tabular}{lr@{\hspace{1.3em}}lr}
+\toprule
+Collection & Records & Collection & Records\\
+\midrule
+Sahih Al-Bukhari & 7,345 & Sahih Muslim & 7,314\\
+Sunan an-Nasa'i & 5,680 & Sunan Abu Dawud & 5,138\\
+Sunan Ibn Majah & 4,402 & Sunan al-Tirmidhi & 4,209\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The LK Hadith corpus \cite{b3} was downloaded as CSV files and
+combined with Pandas in Jupyter Notebook. A Collection
+column was extracted from the parent directory of each CSV.
+The merged dataset has 34,088 records, 17 original columns,
+and six collection labels, as shown in Table I. Fields include
+Arabic and English Hadith text, isnad and matn fields, chap-
+ter/section details, reference numbers, and grade metadata.
+For exploratory modeling, missing Arabic matn values were
+addressed through a separate fallback text field using the
+complete Arabic Hadith, rather than changing the original
+raw text. The CSV was exported to a separate experiments
+notebook. The source Arabic remains preserved, including its
+diacritics; robust Arabic normalization and reliable segmentation of 
+isnad, matn, and commentary remain unfinished.
+
+\section{Exploratory Data Analysis}
+
+\begin{figure}[!t]
+    \centering
+    \includegraphics[width=\columnwidth]{pie.png}
+    \caption{Distribution of Hadiths by collection.}
+    \label{fig:collections}
+\end{figure}
+
+\begin{figure}[!t]
+    \centering
+    \includegraphics[width=\columnwidth]{Missing.png}
+    \caption{Missing values before preprocessing.}
+    \label{fig:missing}
+\end{figure}
+
+Initial checks covered field types, collection distribution,
+null counts, exact duplicates, and repeated reference keys.
+Fig.~\ref{fig:missing} summarizes notable missing fields. There were zero
+exact duplicate dataframe rows. Checking the composite key
+(collection, chapter number, section number, Hadith number)
+identified 13 repeated groups involving 27 records, all in
+Bukhari. Within each group the Arabic Hadith and matn
+strings differed, so the records were retained rather than
+deleted on the basis of reference collisions. Inspection of records with absent 
+\texttt{Arabic\_Matn} showed that many still have complete 
+\texttt{Arabic\_Hadith} content. In some cases the \texttt{Arabic\_Isnad} 
+field duplicates nearly the entire Arabic record, occasionally differing only in punctuation
+or HTML spacing; in others the narration refers back to a
+previous report rather than restating its content. Thus auto-
+matically subtracting isnad from the complete text would be unreliable. Original columns were kept intact and the fallback
+approach was marked as a methodological limitation. 4 hadiths were completely 
+missing in arabic yet had english translations, which were used to locate the original hadiths online and fill in the blanks, including manually splitting isnad and matn.
+
+Further preprocessing involved separating compiler
+commentary from the matn and constructing a stripped
+version of the Arabic text by removing diacritics
+and recurring honorific expressions. Both vocalized
+and stripped text were investigated.
+
+As this project used unsupervised clustering,
+a conventional training, validation, and testing
+split was not employed. Performance was instead
+evaluated using internal clustering metrics and
+qualitative inspection.
+
+\section{Experiments, Results, and Discussion}
+Initial experiments were done using K-Means as
+the baseline clustering algorithm. Three feature
+representations were evaluated: TF-IDF, unnormalized
+AraBERT embeddings, and L2-normalized AraBERT embeddings.
+
+Five different cluster counts were investigated:
+31, 133, 562, 2,371, and 10,000. These values were
+selected to investigate clustering performance across
+different levels of clustering granularity.
+
+Further experimentation was done using Optuna
+\cite{b11} to investigate different combinations of
+vectorization techniques, preprocessing configurations,
+and clustering algorithms. The objective was to identify
+the configuration that maximized the product of the
+silhouette score and dataset coverage.
+
+The search space included DBSCAN and HDBSCAN,
+alongside TF-IDF and AraBERT representations and their
+respective hyperparameters.
+
+\subsection{Evaluation Metrics}
+Evaluating unsupervised clustering presents a challenge
+because ground-truth labels indicating semantically
+equivalent Hadith narrations are unavailable.
+
+\subsubsection{Silhouette Score}
+The Silhouette Score \cite{b8} evaluates clustering
+quality by considering both intra-cluster cohesion and
+inter-cluster separation.
+
+For an individual observation $i$, the silhouette
+coefficient is calculated as:
+
+\begin{equation}
+s(i)=\frac{b(i)-a(i)}{\max(a(i),b(i))}
+\end{equation}
+
+where $a(i)$ is the mean distance between observation
+$i$ and other observations within its assigned cluster,
+and $b(i)$ is the minimum mean distance between
+observation $i$ and observations in another cluster.
+
+The overall silhouette score is the mean silhouette
+coefficient across evaluated observations. Scores range
+from $-1$ to $1$, with higher values generally indicating
+better cluster separation.
+
+\subsubsection{Coverage}
+
+Density-based clustering algorithms may classify
+observations as noise. Consequently, silhouette alone
+may not adequately reflect the usefulness of a clustering
+configuration, particularly when noise points are excluded
+from its calculation.
+
+Coverage was introduced as an additional evaluation
+metric, defined as the proportion of observations
+assigned to non-noise clusters:
+
+\begin{equation}
+C=\frac{N-N_{\mathrm{noise}}}{N}
+\end{equation}
+
+where $N$ represents the total number of observations
+and $N_{\mathrm{noise}}$ represents the number of
+observations classified as noise.
+
+\subsubsection{Combined Optimization Score}
+
+To balance cluster separation with dataset coverage,
+a combined objective was defined as:
+
+\begin{equation}
+Q=S \times C
+\end{equation}
+
+where $S$ represents the silhouette score and $C$
+represents coverage.
+
+This objective discourages configurations from achieving
+high positive silhouette scores at the expense of
+classifying a substantial portion of the dataset as noise.
+
+For K-Means, coverage is equal to one because every
+observation is assigned to a cluster. Consequently,
+its combined score is equivalent to its silhouette score.
+
+\subsection{Plots for Training Loss and Results}
+
+Since the clustering algorithms investigated in this
+project do not utilize conventional epoch-based neural
+network training, training and validation loss curves
+are not applicable. Instead, the optimization history
+of the Optuna study is presented to demonstrate changes
+in clustering performance across hyperparameter trials.
+
+Approximately 800 trials were done during
+hyperparameter optimization. As shown in
+Fig.~\ref{fig:optuna}, the best weighted silhouette
+score gradually improved from approximately 0.182
+to 0.196.
+
+The optimization history demonstrates diminishing
+improvements as the study progresses, with the best
+objective value largely stabilizing after approximately
+550 trials. Nevertheless, individual trials continued
+to exhibit considerable variation in performance,
+demonstrating the sensitivity of clustering to the
+selected hyperparameters.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{output.png}
+    \caption{Weighted silhouette scores across Optuna
+    trials}
+    \label{fig:optuna}
+\end{figure}
+
+The best configuration identified by Optuna used
+TF-IDF with AraBERT preprocessing, character-level
+n-grams, and HDBSCAN clustering. The corresponding
+hyperparameters are presented in Table~\ref{tab:optimal}.
+
+\begin{table}[htbp]
+\caption{Optimal Hyperparameters Identified by Optuna}
+\label{tab:optimal}
+\centering\footnotesize
+\begin{tabular}{ll}
+\toprule
+Parameter & Value \\
+\midrule
+\multicolumn{2}{l}{\textit{Text Representation}} \\
+Text input & Stripped Arabic Matn \\
+Vectorizer & TF-IDF \\
+Preprocessor & AraBERT \\
+Normalization & L2 \\
+Analyzer & \texttt{char\_wb} \\
+Maximum n-gram length & 5 \\
+Minimum document frequency & 3 \\
+Maximum document frequency & 0.618681 \\
+Maximum features & Unlimited \\
+Use IDF & True \\
+Smooth IDF & True \\
+Sublinear TF & False \\
+\midrule
+\multicolumn{2}{l}{\textit{Clustering}} \\
+Algorithm & HDBSCAN \\
+Minimum cluster size & 2 \\
+Minimum samples & 2 \\
+Cluster selection epsilon & 0.231815 \\
+Cluster selection method & EOM \\
+Alpha & 1.867932 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Visualization of Results}
+
+The resulting clusters were evaluated quantitatively
+using the previously defined evaluation metrics and
+qualitatively through examination of individual Hadith
+narrations and their corresponding English translations.
+
+\begin{table}[!t]
+\caption{Baseline and Optimized Clustering Performance}
+\label{tab:comparison}
+\centering\footnotesize
+\begin{tabular}{lll}
+\toprule
+Parameter & Baseline & Optimized \\
+\midrule
+Algorithm & K-Means & HDBSCAN \\
+Vectorizer & TF-IDF & TF-IDF \\
+Arabic Text & Vocalized & Stripped \\
+Combined Score & 0.130900 & 0.196249 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[!t]
+\caption{Example of a Successful Cross-Collection Cluster}
+\label{tab:successful_cluster}
+\centering\footnotesize
+\begin{tabular}{lr}
+\toprule
+Collection & Records \\
+\midrule
+Sahih Al-Bukhari & 6 \\
+Sahih Muslim & 2 \\
+Sunan an-Nasa'i & 19 \\
+Sunan Abu Dawud & 1 \\
+Sunan Ibn Majah & 2 \\
+Sunan al-Tirmidhi & 1 \\
+\midrule
+Total & 31 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:successful_cluster} presents an example
+of a successful cluster containing 31 narrations
+from all six Hadith collections. These narrations
+describe the forgiveness of previous sins through
+fasting Ramadan, performing night prayers during
+Ramadan, or praying on Laylat al-Qadr with sincere
+faith and expectation of reward from Allah.
+
+\subsection{Results Discussion}
+The choice of TF-IDF over AraBERT by the Optuna
+study suggests that contextual transformer embeddings
+are not necessarily superior to traditional lexical
+representations for this particular clustering task.
+
+One possible explanation is that variations of the
+same Hadith frequently retain portions of their original
+wording despite differences in narrators, inflections,
+or phrasing. Character-level n-grams may therefore
+capture similarities that would otherwise be missed
+by exact word matching.
+
+AraBERT is a general-purpose Arabic
+language model rather than a model specifically
+trained for semantic similarity between classical
+Arabic Hadith narrations. Differences between its
+pretraining corpus and the language of Hadith literature
+may affect the suitability of its embeddings for
+this particular task.
+
+The selection of HDBSCAN is also noteworthy because
+Hadith narrations do not necessarily form clusters of
+uniform size or density. Some narrations have numerous
+variations across different collections, while others
+may have few or no related narrations within the corpus.
+
+Unlike K-Means, HDBSCAN allows observations without
+sufficiently similar neighbors to remain unclustered.
+Although this reduces coverage, it may prevent unrelated
+narrations from being incorrectly grouped together.
+
+However, observations classified as noise cannot
+automatically be assumed to have no semantically
+related counterparts. Noise classification may also
+result from limitations in text preprocessing,
+feature representation, or clustering parameters.
+
+Another limitation involves the removal of Arabic
+diacritics. While this reduces orthographic variation
+and may improve lexical matching, it can also introduce
+ambiguity between words that share the same unvocalized
+spelling but have different meanings.
+
+Additionally, incomplete separation of the isnad,
+matn, and compiler commentary remains a potential
+source of clustering error.
+
+Finally, silhouette and coverage are internal evaluation
+metrics rather than direct measurements of semantic
+accuracy. Without ground-truth labels identifying
+related Hadith narrations, quantitative results must
+be interpreted alongside qualitative examination
+of individual clusters.
+
+The K-Means baseline using TF-IDF, vocalized Arabic
+text, and 10,000 clusters achieved a silhouette score
+of 0.1309. The optimized HDBSCAN configuration
+achieved a combined score of 0.196249, compared
+with the baseline combined score of 0.1309.
+
+Unlike K-Means, HDBSCAN allows
+observations to remain unclustered, making it
+potentially more suitable for identifying related
+Hadith narrations without forcing unrelated
+narrations into clusters.
+
+The successful cluster presented in
+Table~\ref{tab:successful_cluster} demonstrates the
+ability of the clustering approach to identify related
+narrations across different collections, chapters,
+and chains of transmission.
+
+Although the narrations differ in wording, length,
+and the specific acts of worship mentioned, they
+share a common central teaching. This demonstrates
+the potential usefulness of clustering for discovering
+related Hadith narrations beyond individual collection
+and chapter boundaries.
+
+However, the narrations are not entirely semantically
+equivalent, as some refer specifically to fasting,
+while others refer to night prayers. This illustrates
+the distinction between semantic relatedness and
+strict semantic equivalence.
+
+\section{Conclusion and Future Directions}
+
+This project investigated the application of unsupervised
+machine learning to the problem of identifying semantic
+variation among Prophetic Hadith narrations. A corpus
+of 34,088 records from the six canonical Hadith
+collections was prepared and evaluated using TF-IDF
+and AraBERT representations alongside K-Means, DBSCAN,
+and HDBSCAN clustering.
+
+Hyperparameter optimization identified character-level
+TF-IDF with AraBERT preprocessing and HDBSCAN as the
+best configuration within the Optuna study. These
+results demonstrate the potential usefulness of
+traditional lexical representations for identifying
+related narrations within classical Arabic literature.
+
+However, the absence of ground-truth semantic labels
+and imperfections in the underlying corpus limit the
+ability to establish the semantic accuracy of the
+resulting clusters.
+
+Future work should focus on improving the separation
+of transmission chains, narrated content, and compiler
+commentary. Further experimentation with language
+models capable of preserving and interpreting Arabic
+diacritics may also improve semantic representation
+without sacrificing linguistic information.
+
+Additionally, constructing a manually annotated dataset
+of related Hadith narrations would allow future studies
+to employ external evaluation metrics and more directly
+assess semantic clustering accuracy.
+
+Ultimately, such a system could assist researchers
+in discovering related narrations across different
+Hadith collections, serving as a supplementary research
+tool rather than a replacement for traditional Hadith
+scholarship.
+
+\section{Code Availability}
+
+The source code, experimental notebooks, and instructions
+for reproducing the experiments are available in the
+following GitHub repository: 
+\url{https://github.com/oMaRJiB/Hadith-Clustering}
+
+\begin{thebibliography}{00}
+\bibitem{b1} K. Faidi, R. Ayed, I. Bounhas, and B. Elayeb, “Comparing Arabic NLP tools for Hadith Classification,” International Journal on Islamic Applications in Computer Science and Technology, vol. 3, no. 3, 2015. [Online]. Available: https://ijasat.com/index.php/ijasat en/article/view/189
+\bibitem{b2} W. Antoun, F. Baly, and H. Hajj, “AraBERT: Transformer-based Model for Arabic Language Understanding,” in Proc. 4th Workshop on Open-Source Arabic Corpora and Processing Tools, 2020, pp. 9–15. [Online]. Available: https://aclanthology.org/2020.osact-1.2/
+\bibitem{b3} Altammami, S , Atwell, E and Alsalka. 'The Arabic–English Parallel Corpus of Authentic Hadith'. In: International Journal on Islamic Applications in Computer Science And Technology - IJASAT. International Conference on Islamic Applications in Computer Science and Technologies - IMAN 2019, 27-28 Dec 2019.
+\bibitem{b4} Scikit-learn Developers, “TfidfVectorizer,” scikit-learn documentation. [Online]. Available: \url{https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html}
+\bibitem{b5} Scikit-learn Developers, "KMeans," scikit-learn documentation. [Online]. Available:\url{https://scikit-learn.org/stable/modules/generated/sklearn.cluster.KMeans.html}
+\bibitem{b6}Scikit-learn Developers, "DBSCAN," scikit-learn documentation. [Online]. Available:\url{https://scikit-learn.org/stable/modules/generated/sklearn.cluster.DBSCAN.html}
+\bibitem{b7}Scikit-learn Developers, "HDBSCAN," scikit-learn documentation. [Online]. Available:\url{https://scikit-learn.org/stable/modules/generated/sklearn.cluster.HDBSCAN.html}
+\bibitem{b8}Scikit-learn Developers, "silhouette\_score," scikit-learn documentation. [Online]. Available:\url{https://scikit-learn.org/stable/modules/generated/sklearn.metrics.silhouette_score.html}
+\bibitem{b9} AUB MIND Lab, "AraBERTv2: bert-large-arabertv2," Hugging Face. [Online]. Available:\url{https://huggingface.co/aubmindlab/bert-large-arabertv2}
+\bibitem{b10}Hugging Face, "Auto Classes," Transformers documentation. [Online]. Available: \url{https://huggingface.co/docs/transformers/en/model_doc/auto}
+\bibitem{b11}Optuna Developers, "optuna.study,"Optuna documentation. [Online]. Available: \url{https://optuna.readthedocs.io/en/stable/reference/study.html}
+\end{thebibliography}
+
+\end{document}

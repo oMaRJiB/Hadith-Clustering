@@ -16,7 +16,7 @@ MODEL_NAME = "aubmindlab/bert-large-arabertv02"
 
 class vectorizer:
     def __init__(self,df:pd.DataFrame):
-        self.device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+        self.device = torch.device("mps" if(torch.backends.mps.is_available()) else "cpu")
         self.model_name = "aubmindlab/bert-large-arabertv02"
 
         self.df = df.copy()
@@ -41,9 +41,9 @@ class vectorizer:
                 smooth_idf,
                 sublinear_tf):
         tfidf = TfidfVectorizer(
-            preprocessor = self.preprocessor.preprocess if (_preprocessor == "AraBERT") else None,
-            tokenizer=self.tokenizer.tokenize if (_tokenizer == "AraBERT") else None,
-            token_pattern = None if (_tokenizer == "AraBERT") else r"(?u)[\w\u064B-\u065F\u0670]+",
+            preprocessor = self.preprocessor.preprocess if(_preprocessor == "AraBERT") else None,
+            tokenizer=self.tokenizer.tokenize if(_tokenizer == "AraBERT") else None,
+            token_pattern = None if(_tokenizer == "AraBERT") else r"(?u)[\w\u064B-\u065F\u0670]+",
             analyzer=analyzer,
             ngram_range=ngram_range,
             max_df=max_df,
@@ -56,8 +56,7 @@ class vectorizer:
             sublinear_tf=sublinear_tf)
         
         return tfidf.fit_transform(self.df[texts])
-
-    def get_arabert(self, texts,pooling,normalization):
+    def get_arabert(self, texts, pooling="cls", normalization=None):
         batch_size = 16
         max_length = 512
         texts = self.df[texts].tolist()
@@ -71,9 +70,11 @@ class vectorizer:
         cache_dir.mkdir(parents=True, exist_ok=True)
 
         # Dataset fingerprint
-        dataset_hash = hashlib.sha256(
-            repr(texts).encode("utf-8")
-        ).hexdigest()[:16]
+        h = hashlib.sha256()
+        with open("data/processed/hadith_eda_exportNoNoise.csv", "rb") as f:
+            for chunk in iter(lambda: f.read(65536), b""):
+                h.update(chunk)
+        dataset_hash = h.hexdigest()[:16]
 
         # Filename (independent of normalization)
         filename = f"{self.model_name.replace("/", "_")}_pooling-{pooling}_maxlen-{max_length}_{dataset_hash}.npy"
@@ -97,12 +98,9 @@ class vectorizer:
 
             for i in tqdm(range(0, len(texts), batch_size)):
                 # Preprocessing
-                batch = [
-                    self.preprocessor.preprocess(text)
-                    for text in texts[i:i + batch_size]
-                ]
+                batch = [self.preprocessor.preprocess(text) for text in texts[i:i + batch_size]]
 
-                if any(not text.strip() for text in batch):
+                if(any(not text.strip() for text in batch)):
                     raise ValueError(f"Empty text in batch starting at {i}")
 
                 # Tokenization
@@ -120,11 +118,7 @@ class vectorizer:
                     # Pooling
                     if(pooling == "mean"):
                         mask = inputs["attention_mask"].unsqueeze(-1)
-
-                        vectors = (
-                            (outputs.last_hidden_state * mask).sum(dim=1)
-                            / mask.sum(dim=1).clamp(min=1)
-                        )
+                        vectors = (outputs.last_hidden_state * mask).sum(dim=1)/mask.sum(dim=1).clamp(min=1)
 
                     elif(pooling == "cls"):
                         vectors = outputs.last_hidden_state[:, 0, :]
