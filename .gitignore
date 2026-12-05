@@ -225,3 +225,5 @@ __marimo__/
 *.npy
 
 /Final Submission
+
+hadith_optuna_DBSCAN.db
